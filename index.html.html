@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VocaQuest 單字學習中心</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --secondary: #10b981;
+            --danger: #ef4444;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+            --text-light: #6b7280;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px; }
+        
+        header { text-align: center; margin-bottom: 24px; }
+        header h1 { color: var(--primary); font-size: 2rem; margin-bottom: 8px; }
+        header p { color: var(--text-light); }
+
+        .tabs { display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; justify-content: center; }
+        .tab-btn { padding: 10px 20px; border: none; border-radius: 8px; background: #e5e7eb; color: var(--text); font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .tab-btn.active { background: var(--primary); color: white; }
+        .tab-btn:hover:not(.active) { background: #d1d5db; }
+
+        .container { width: 100%; max-width: 600px; background: var(--card-bg); border-radius: 16px; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .section { display: none; }
+        .section.active { display: block; }
+
+        .flashcard-container { perspective: 1000px; width: 100%; height: 260px; margin-bottom: 20px; cursor: pointer; }
+        .flashcard { width: 100%; height: 100%; position: relative; transition: transform 0.6s; transform-style: preserve-3d; }
+        .flashcard.flipped { transform: rotateY(180deg); }
+        .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; border-radius: 12px; padding: 20px; text-align: center; border: 2px solid #e5e7eb; }
+        .card-front { background: #eef2ff; }
+        .card-front h2 { font-size: 2.2rem; color: var(--primary); margin-bottom: 8px; }
+        .card-front span { color: var(--text-light); font-size: 1rem; }
+        .card-back { background: #ecfdf5; transform: rotateY(180deg); }
+        .card-back h3 { font-size: 1.6rem; color: var(--secondary); margin-bottom: 12px; }
+        .card-back p { font-size: 1rem; color: var(--text); line-height: 1.5; }
+
+        .controls { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .btn { padding: 10px 18px; border: none; border-radius: 8px; background: var(--primary); color: white; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn:hover { background: var(--primary-hover); }
+        .btn-secondary { background: var(--secondary); }
+        .btn-secondary:hover { background: #059669; }
+        .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); }
+        .btn-outline:hover { background: #eef2ff; }
+
+        .quiz-header { display: flex; justify-content: space-between; margin-bottom: 16px; font-weight: bold; color: var(--text-light); }
+        .quiz-question { font-size: 1.8rem; text-align: center; color: var(--primary); margin: 20px 0; font-weight: bold; }
+        .quiz-options { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        .option-btn { padding: 14px; border: 2px solid #e5e7eb; border-radius: 10px; background: white; font-size: 1.1rem; cursor: pointer; text-align: left; transition: 0.2s; }
+        .option-btn:hover:not(:disabled) { border-color: var(--primary); background: #f8fafc; }
+        .option-btn.correct { background: #d1fae5; border-color: var(--secondary); color: #065f46; }
+        .option-btn.wrong { background: #fee2e2; border-color: var(--danger); color: #991b1b; }
+
+        .add-form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #e5e7eb; }
+        .add-form input { padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 1rem; }
+        .word-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+        .word-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: #f9fafb; border-radius: 8px; border: 1px solid #e5e7eb; }
+        .delete-btn { background: var(--danger); color: white; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🚀 VocaQuest 單字學習中心</h1>
+        <p>互動翻卡記憶 × 隨堂小測驗 × 自訂單字庫</p>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('flashcards', this)">🗂️ 單字卡練習</button>
+        <button class="tab-btn" onclick="switchTab('quiz', this)">🎯 挑戰測驗</button>
+        <button class="tab-btn" onclick="switchTab('manage', this)">⚙️ 管理單字庫</button>
+    </div>
+
+    <div class="container">
+        <div id="flashcards" class="section active">
+            <div style="text-align: right; margin-bottom: 10px; color: var(--text-light);" id="card-counter">1 / 8</div>
+            <div class="flashcard-container" onclick="flipCard()">
+                <div class="flashcard" id="flashcard">
+                    <div class="card-face card-front">
+                        <h2 id="front-word">Word</h2>
+                        <span id="front-pos">(n.)</span>
+                        <p style="margin-top: 20px; font-size: 0.85rem; color: #9ca3af;">點擊卡片翻面 & 聆聽發音</p>
+                    </div>
+                    <div class="card-face card-back">
+                        <h3 id="back-meaning">中文解釋</h3>
+                        <p id="back-example">Example sentence goes here.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="controls">
+                <button class="btn btn-outline" onclick="prevCard()">⬅️ 上一個</button>
+                <button class="btn btn-secondary" onclick="speakWord()">🔊 發音</button>
+                <button class="btn" onclick="nextCard()">下一個 ➡️</button>
+            </div>
+        </div>
+
+        <div id="quiz" class="section">
+            <div class="quiz-header">
+                <span id="quiz-progress">題目: 1 / 5</span>
+                <span id="quiz-score">得分: 0</span>
+            </div>
+            <div class="quiz-question" id="quiz-word">Question</div>
+            <div class="quiz-options" id="quiz-options"></div>
+            <div style="margin-top: 20px; text-align: center;">
+                <button class="btn" id="next-quiz-btn" style="display: none;" onclick="nextQuestion()">下一題 ➡️</button>
+            </div>
+        </div>
+
+        <div id="manage" class="section">
+            <div class="add-form">
+                <h3 style="margin-bottom: 5px;">新增單字</h3>
+                <input type="text" id="new-word" placeholder="英文單字 (例如: accomplish)">
+                <input type="text" id="new-pos" placeholder="詞性 (例如: v.)">
+                <input type="text" id="new-meaning" placeholder="中文解釋 (例如: 完成，達成)">
+                <input type="text" id="new-example" placeholder="例句 (選填)">
+                <button class="btn" onclick="addWord()">➕ 加入單字庫</button>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h3>目前單字列表 (<span id="total-words">0</span>)</h3>
+                <button class="btn btn-outline" style="padding: 5px 10px; font-size: 0.85rem;" onclick="resetDefault()">恢復預設單字</button>
+            </div>
+            <div class="word-list" id="word-list"></div>
+        </div>
+    </div>
+
+    <script>
+        const defaultWords = [
+            { word: "adapt", pos: "v.", meaning: "適應；改編", example: "It took him a while to adapt to the new school environment." },
+            { word: "challenge", pos: "n./v.", meaning: "挑戰；向...挑戰", example: "Learning a new language is an exciting challenge." },
+            { word: "confident", pos: "adj.", meaning: "有自信的", example: "She felt confident about passing the English exam." },
+            { word: "encourage", pos: "v.", meaning: "鼓勵，激勵", example: "My parents always encourage me to pursue my dreams." },
+            { word: "familiar", pos: "adj.", meaning: "熟悉的", example: "The melody of this song sounds very familiar to me." },
+            { word: "impression", pos: "n.", meaning: "印象", example: "First impressions are often very important." },
+            { word: "overcome", pos: "v.", meaning: "克服，戰勝", example: "With hard work, you can overcome any difficulty." },
+            { word: "positive", pos: "adj.", meaning: "正面的；樂觀的", example: "Try to keep a positive attitude even when things go wrong." }
+        ];
+
+        let words = JSON.parse(localStorage.getItem('vocaQuestWords')) || [...defaultWords];
+        let currentIndex = 0;
+
+        let quizList = [];
+        let quizIndex = 0;
+        let score = 0;
+
+        function init() {
+            updateCard();
+            renderWordList();
+        }
+
+        function switchTab(tabId, btnElement) {
+            document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            if (btnElement) {
+                btnElement.classList.add('active');
+            } else {
+                const targetBtn = document.querySelector(`.tab-btn[onclick*="'${tabId}'"]`);
+                if (targetBtn) targetBtn.classList.add('active');
+            }
+
+            if (tabId === 'quiz') startQuiz();
+            if (tabId === 'flashcards') {
+                document.getElementById('flashcard').classList.remove('flipped');
+                updateCard();
+            }
+        }
+
+        function updateCard() {
+            if (words.length === 0) return;
+            const current = words[currentIndex];
+            document.getElementById('front-word').textContent = current.word;
+            document.getElementById('front-pos').textContent = `(${current.pos})`;
+            document.getElementById('back-meaning').textContent = current.meaning;
+            document.getElementById('back-example').textContent = current.example || "暫無例句";
+            document.getElementById('card-counter').textContent = `${currentIndex + 1} / ${words.length}`;
+        }
+
+        function flipCard() {
+            const card = document.getElementById('flashcard');
+            card.classList.toggle('flipped');
+            if (card.classList.contains('flipped')) speakWord();
+        }
+
+        function nextCard() {
+            document.getElementById('flashcard').classList.remove('flipped');
+            setTimeout(() => {
+                currentIndex = (currentIndex + 1) % words.length;
+                updateCard();
+            }, 150);
+        }
+
+        function prevCard() {
+            document.getElementById('flashcard').classList.remove('flipped');
+            setTimeout(() => {
+                currentIndex = (currentIndex - 1 + words.length) % words.length;
+                updateCard();
+            }, 150);
+        }
+
+        function speakWord() {
+            if (words.length === 0) return;
+            const utterance = new SpeechSynthesisUtterance(words[currentIndex].word);
+            utterance.lang = 'en-US';
+            speechSynthesis.speak(utterance);
+        }
+
+        function startQuiz() {
+            if (words.length < 4) {
+                alert("單字庫至少需要 4 個單字才能進行選擇題測驗喔！");
+                switchTab('manage');
+                return;
+            }
+            quizList = [...words].sort(() => Math.random() - 0.5);
+            quizIndex = 0;
+            score = 0;
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            document.getElementById('next-quiz-btn').style.display = 'none';
+            document.getElementById('quiz-progress').textContent = `題目: ${quizIndex + 1} / ${quizList.length}`;
+            document.getElementById('quiz-score').textContent = `得分: ${score}`;
+
+            const target = quizList[quizIndex];
+            document.getElementById('quiz-word').textContent = `${target.word} (${target.pos})`;
+
+            let options = [target.meaning];
+            let otherMeanings = words.filter(w => w.word !== target.word).map(w => w.meaning);
+            otherMeanings.sort(() => Math.random() - 0.5);
+            options.push(...otherMeanings.slice(0, 3));
+            options.sort(() => Math.random() - 0.5);
+
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = opt;
+                btn.onclick = () => checkAnswer(btn, opt === target.meaning, target.meaning);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selectedBtn, isCorrect, correctMeaning) {
+            const allBtns = document.querySelectorAll('.option-btn');
+            allBtns.forEach(btn => {
+                btn.disabled = true;
+                if (btn.textContent === correctMeaning) btn.classList.add('correct');
+            });
+
+            if (isCorrect) {
+                score += 10;
+                document.getElementById('quiz-score').textContent = `得分: ${score}`;
+            } else {
+                selectedBtn.classList.add('wrong');
+            }
+
+            if (quizIndex < quizList.length - 1) {
+                document.getElementById('next-quiz-btn').style.display = 'inline-block';
+            } else {
+                setTimeout(() => alert(`🎉 測驗結束！你的總分是：${score} / ${quizList.length * 10}`), 300);
+            }
+        }
+
+        function nextQuestion() {
+            quizIndex++;
+            loadQuestion();
+        }
+
+        function saveWords() {
+            localStorage.setItem('vocaQuestWords', JSON.stringify(words));
+            renderWordList();
+        }
+
+        function addWord() {
+            const word = document.getElementById('new-word').value.trim();
+            const pos = document.getElementById('new-pos').value.trim() || 'n.';
+            const meaning = document.getElementById('new-meaning').value.trim();
+            const example = document.getElementById('new-example').value.trim();
+
+            if (!word || !meaning) {
+                alert("請至少輸入「英文單字」和「中文解釋」！");
+                return;
+            }
+
+            words.unshift({ word, pos, meaning, example });
+            saveWords();
+
+            document.getElementById('new-word').value = '';
+            document.getElementById('new-pos').value = '';
+            document.getElementById('new-meaning').value = '';
+            document.getElementById('new-example').value = '';
+            currentIndex = 0;
+        }
+
+        function deleteWord(index) {
+            words.splice(index, 1);
+            if (currentIndex >= words.length) currentIndex = 0;
+            saveWords();
+        }
+
+        function resetDefault() {
+            if (confirm("確定要恢復成系統預設單字嗎？這會清除你自訂的單字。")) {
+                words = [...defaultWords];
+                currentIndex = 0;
+                saveWords();
+            }
+        }
+
+        function renderWordList() {
+            document.getElementById('total-words').textContent = words.length;
+            const list = document.getElementById('word-list');
+            list.innerHTML = '';
+            words.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'word-item';
+                div.innerHTML = `<div> <strong>${item.word}</strong> <small>(${item.pos})</small> - ${item.meaning} </div> <button class="delete-btn" onclick="deleteWord(${index})">刪除</button>`;
+                list.appendChild(div);
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
